@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gimp-pixel-scale: hqx, xBR and Scale2x/3x/4x for GIMP 3</title>
+<meta name="description" content="Pixel art scalers for GIMP 3: hqx (hq2x, hq3x, hq4x), xBR, Scale2x, Scale3x, Scale4x (EPX) and nearest neighbour, as GEGL operations and a GIMP plug-in. Byte for byte equal to the reference implementations.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="gimp-pixel-scale: pixel art scalers for GIMP 3">
+<meta property="og:description" content="hqx, xBR and Scale2x/3x/4x for GIMP 3, as GEGL operations and a GIMP plug-in, non-destructive too.">
+<meta property="og:url" content="https://sandbranch.github.io/gimp-pixel-scale/">
+<meta property="og:image" content="https://sandbranch.github.io/gimp-pixel-scale/img/comparison.png">
+<meta property="og:image:alt" content="A 28 x 24 sprite scaled 4 times: nearest neighbour, Scale4x, hq4x and xBR">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div>
+      <h1>gimp-pixel-scale</h1>
+      <p class="tagline">Pixel art scalers for GIMP 3: hqx, xBR, Scale2x, Scale3x and Scale4x, as GEGL operations and a GIMP plug-in.</p>
+      <p class="who">A <a href="https://github.com/sandbranch">sandbranch</a> plug-in for GIMP 3 &middot; <span style="white-space:nowrap">GPL-3.0-or-later</span></p>
+    </div>
+    <div class="bench">
+      <figure class="big">{{DEMO0}}<figcaption>original</figcaption></figure>
+      <figure>{{DEMO1}}<figcaption>nearest 2x</figcaption></figure>
+      <figure>{{DEMO2}}<figcaption>Scale2x</figcaption></figure>
+    </div>
+  </div>
+</header>
+
+<div class="frame">
+  <aside class="rail">
+    <nav aria-label="Sections">
+      <a href="#what">{{K:0}} A. What it does</a>
+      <a href="#gimp">{{K:1}} B. In GIMP</a>
+      <a href="#gegl">{{K:2}} C. Command line</a>
+      <a href="#algorithms">{{K:3}} D. Algorithms</a>
+      <a href="#alpha">{{K:5}} F. Alpha</a>
+      <a href="#get">{{K:6}} G. Get it</a>
+      <a href="#tests">{{K:7}} H. Tests, speed</a>
+      <a href="#credits">{{K:8}} I. Credits, license</a>
+    </nav>
+  </aside>
+
+  <main>
+
+    <section id="what">
+      <h2>{{K:0}}<span><span class="case">Test case 1:</span> one sprite, four scalers</span></h2>
+      <p class="lede">GIMP 3 has no pixel art scaler. This adds the classic ones: <b>hqx</b> (hq2x, hq3x, hq4x), <b>xBR</b>, <b>Scale2x, Scale3x, Scale4x</b> (EPX) and nearest neighbour, at 2, 3 or 4 times the size.</p>
+      <figure class="plate scroll">
+        <img src="img/comparison.png" width="1240" height="266" alt="A 28 x 24 sprite of a mushroom, and the same sprite scaled 4 times with nearest neighbour, Scale4x, hq4x and xBR">
+        <figcaption><b>A 28 x 24 sprite, scaled 4 times.</b> From left: the original, nearest neighbour, Scale4x (EPX), hq4x and xBR 4x. The sprite was drawn for the repository.</figcaption>
+      </figure>
+      <p>It comes in three parts:</p>
+      <ul>
+        <li><b>Image &gt; Scale Pixel Art...</b> scales the whole image 2, 3 or 4 times in one undo step: canvas, layers and their offsets, layer masks, channels, paths and guides.</li>
+        <li><b>Filters &gt; Enhance &gt; Pixel Art Rescale...</b> does the same to one layer that was scaled up with interpolation None. It works like any GIMP filter, non-destructively too, with preview and split view.</li>
+        <li><b><code>pixel-art:scale</code></b> for GEGL graphs and the <code>gegl</code> command line, which makes its output 2, 3 or 4 times larger.</li>
+      </ul>
+      <p>The results are byte for byte those of the reference implementations (see <a href="#tests">Tests</a>).</p>
+    </section>
+
+    <section id="gimp">
+      <h2>{{K:1}}<span>Using it in GIMP</span></h2>
+
+      <h3>Image &gt; Scale Pixel Art...</h3>
+      <div class="pair">
+        <figure class="plate">
+          <img src="img/plugin-dialog.png" width="724" height="551" alt="The Scale Pixel Art dialog: factor, algorithm, transparency, edges and Keep the filter on the layers">
+          <figcaption><b>The dialog.</b> Factor, algorithm, transparency, edges.</figcaption>
+        </figure>
+        <div>
+          <p>Pick a <b>factor</b> (2, 3 or 4) and an <b>algorithm</b>. <b>Transparency</b>: "weighted by alpha" is right for sprites; "like a color" gives exactly what the reference implementations give. <b>Edges</b>: repeat the edge pixels, or wrap around for tiles that repeat seamlessly.</p>
+          <p><b>Keep the filter on the layers</b> leaves Pixel Art Rescale on each layer as a non-destructive filter, so you can change the algorithm later in the layer's effects.</p>
+        </div>
+      </div>
+      <p>The plug-in first does what Image &gt; Scale Image does with interpolation None, which repeats every pixel exactly n x n times, and scales the layers with their offsets, the layer masks, channels, paths and guides. Then it applies Pixel Art Rescale to every layer and layer mask. It is all one undo step. It works on RGB and grayscale images; convert an indexed image to RGB first (Image &gt; Mode).</p>
+
+      <h3>Filters &gt; Enhance &gt; Pixel Art Rescale...</h3>
+      <p>A GIMP filter cannot make its layer or the canvas larger, so the filter works on a layer that is already scaled. First use Image &gt; Scale Image with interpolation None at 200%, 300% or 400%, then open Pixel Art Rescale with the same factor. It reads the middle pixel of each n x n block and redraws the layer as the scaler would have scaled the original. You get GIMP's preview, split view, blending options and non-destructive editing, and the filter is kept in XCF files.</p>
+      <figure class="plate">
+        <img src="img/filter-split-view.png" width="940" height="500" alt="GIMP's split view: hq4x on the left half of the sprite, the layer scaled with None on the right, next to the Pixel Art Rescale filter dialog">
+        <figcaption><b>Split view.</b> hq4x on the left, the layer scaled with None on the right.</figcaption>
+      </figure>
+      <figure class="plate narrow">
+        <img src="img/filters-menu.png" width="920" height="560" alt="GIMP's Filters &gt; Enhance menu with Pixel Art Rescale at the bottom">
+        <figcaption><b>Where to find it:</b> Filters &gt; Enhance &gt; Pixel Art Rescale...</figcaption>
+      </figure>
+      <p>If you paint on the scaled layer while the filter is on, only the middle pixel of each block counts.</p>
+    </section>
+
+    <section id="gegl">
+      <h2>{{K:2}}<span>On the command line and in GEGL</span></h2>
+      <p>With GEGL's command line tool (<code>sudo apt install gegl</code> on Debian and Ubuntu):</p>
+<pre>gegl sprite.png -o sprite-4x.png -- pixel-art:scale algorithm=xbr factor=4</pre>
+      <p><code>pixel-art:scale</code> has the properties <code>algorithm</code> (<code>hqx</code>, <code>xbr</code>, <code>scalenx</code>, <code>nearest</code>), <code>factor</code> (2 to 4), <code>alpha</code> (<code>weighted</code>, <code>straight</code>) and <code>edges</code> (<code>clamp</code>, <code>wrap</code>). Input pixel (x, y) becomes the output pixels from (n x, n y) to (n x + n - 1, n y + n - 1). It works on any part of the output, so GEGL can split the work between threads. <code>pixel-art:rescale</code> has the same properties and is the one GIMP shows as a filter.</p>
+      <p>Both operations are GPL-3.0-or-later, so GEGL offers them only to programs that declare themselves GPL-3, as GIMP and the <code>gegl</code> command line do.</p>
+    </section>
+
+    <section id="algorithms">
+      <h2>{{K:3}}<span>The algorithms</span></h2>
+      <p>All of them look at a pixel and its neighbours. Scale2x is the simplest to show. Call the pixel <b>E</b> and its neighbours A to I; E becomes four new pixels, E0 to E3:</p>
+      <div class="kernel">
+        <div class="grid3" role="img" aria-label="A 3 by 3 grid of pixels, A B C over D E F over G H I, with E in the middle">
+          <span>A</span><span class="n">B</span><span>C</span>
+          <span class="n">D</span><span class="e">E</span><span class="n">F</span>
+          <span>G</span><span class="n">H</span><span>I</span>
+        </div>
+        <span class="arrow" aria-hidden="true">&rarr;</span>
+        <div class="grid2" role="img" aria-label="A 2 by 2 grid: E0 E1 over E2 E3">
+          <span>E0</span><span>E1</span><span>E2</span><span>E3</span>
+        </div>
+<pre>if (B != H &amp;&amp; D != F) {
+    E0 = D == B ? D : E;
+    E1 = B == F ? F : E;
+    E2 = D == H ? D : E;
+    E3 = H == F ? F : E;
+} else {
+    E0 = E1 = E2 = E3 = E;
+}</pre>
+      </div>
+      <p>Those are the rules as Andrea Mazzoleni publishes them at <a href="https://www.scale2x.it/algorithm">scale2x.it</a>, from which this Scale2x is written. The heart at the top of this page is scaled with them. hqx and xBR look further and blend; the letters on this page (A. to I. in the margin) are the eight neighbours, with the plug-in in the middle.</p>
+
+      <dl class="algos">
+        <dt>hqx <small>Maxim Stepin, 2003</small></dt>
+        <dd>Looks at the 3 x 3 pixels around each pixel and marks which of the 8 neighbours differ from it in YUV (by more than 48 in Y, 7 in U or 6 in V). From that pattern it fills the n x n output pixels with fixed blends of the pixel and its neighbours. Smooth, round shapes.</dd>
+        <dt>xBR <small>Hyllian, 2011</small></dt>
+        <dd>For each corner of a pixel it weighs the color differences along both diagonals of a 5 x 5 neighbourhood. Where it finds an edge, it blends that corner of the output toward the neighbour across the edge, more or less far depending on how steep the edge is. Sharper than hqx, good at diagonals.</dd>
+        <dt>Scale2x, Scale3x, Scale4x <small>EPX by Eric Johnston; AdvMAME2x/3x by Andrea Mazzoleni</small></dt>
+        <dd>They compare pixels for equality only and copy neighbours into the corners. Every output pixel is one of the input pixels, so there are <b>no new colors</b>, for palettes and indexed exports. Scale4x is Scale2x twice.</dd>
+        <dt>Nearest neighbour</dt>
+        <dd>Each pixel becomes an exact n x n block, for comparison.</dd>
+      </dl>
+      <p>All of them work on the 8-bit values of the image, as they were designed. An 8-bit image is scaled in its own encoding, perceptual or linear, so no value changes on the way in or out. Other precisions are scaled as 8-bit R'G'B'A in the image's color space.</p>
+    </section>
+
+    <section id="alpha">
+      <h2>{{K:5}}<span><span class="case">Test case 2:</span> a transparent background</span></h2>
+      <p>Pixel art usually has a transparent background, and the reference implementations handle it badly. hqx and xBR compare only R, G and B: a black outline and a transparent pixel (usually transparent black) look the same to them, so the outline's outer edge is never smoothed. They also blend alpha like a color, so colors hidden under transparent pixels bleed into visible ones.</p>
+      <figure class="plate pixel alphaplate">
+        <img src="img/alpha.png" width="572" height="266" alt="hq4x of the sprite's edge over blue: on the left alpha weighted, with a smooth outline; on the right alpha straight, with a stepped, smeared outline">
+        <figcaption><b>hq4x of the sprite over blue.</b> Left: alpha weighted (the default). Right: alpha straight, as the references do it.</figcaption>
+      </figure>
+      <p>With <b>alpha weighted</b>, colors are compared as they look (premultiplied by alpha), so all fully transparent pixels are the same whatever color they hide. hqx also counts two pixels as different when their alphas differ by more than 48; xBR adds the alpha difference to its color distance, as the libxbr-standalone library does. Blends are weighted by alpha.</p>
+      <p>Opaque images give exactly the reference results in both modes. <b>Alpha straight</b> is the references' way, for exact compatibility.</p>
+    </section>
+
+    <section id="get">
+      <h2>{{K:6}}<span>Get it</span></h2>
+      <div class="status">
+        <p><b>Release status:</b> a first release, 0.1.0, is on its way but not published yet. Until it is, build from source as below.</p>
+      </div>
+
+      <h3>You need</h3>
+      <ul>
+        <li>GIMP 3, installed from your distribution (the tests run against the native GIMP 3.2, not the Flatpak; the folders below are GIMP 3.2's)</li>
+        <li>meson, ninja and a C compiler</li>
+        <li>the GEGL development files, 0.4.62 or newer, which come with GIMP's</li>
+        <li>RGB or grayscale images (convert indexed images to RGB first)</li>
+      </ul>
+
+      <h3>Build and install</h3>
+      <p>On Debian and Ubuntu, in a clone of the <a href="https://github.com/sandbranch/gimp-pixel-scale">repository</a>:</p>
+<pre>sudo apt install gimp libgimp-3.0-dev meson ninja-build
+meson setup build -Dmoduledir=$HOME/.local/share/gegl-0.4/plug-ins \
+                  -Dplugindir=$HOME/.config/GIMP/3.2/plug-ins
+ninja -C build install</pre>
+      <p>or the same through <a href="https://github.com/sandbranch/gimp-devtools">gimp-devtools</a>, which finds those folders itself:</p>
+<pre>gimp-build.sh . meson setup build -Dmoduledir=\$GEGL_OPDIR -Dplugindir=\$GIMP_PLUGINDIR
+gimp-build.sh . ninja -C build install</pre>
+      <p>This installs <code>pixel-art-scale.so</code> and <code>pixel-art-rescale.so</code> (the GEGL operations) and <code>pixel-art-scale/pixel-art-scale.py</code> (the plug-in). Restart GIMP afterwards. If the operations are missing, the plug-in says so and leaves the image as it is.</p>
+    </section>
+
+    <section id="tests">
+      <h2>{{K:7}}<span>Tests and speed</span></h2>
+      <p><code>tests/run.sh</code> runs them all, with a throwaway HOME so nothing touches your own folders.</p>
+      <ul>
+        <li><b>Byte for byte against the references</b>, built unchanged from their sources: Cameron Zemek's <a href="https://github.com/grom358/hqx">hqx library</a>, <a href="https://www.scale2x.it/">scale2x 4.0</a> by Andrea Mazzoleni, and FFmpeg 8.0.1's <code>vf_hqx.c</code>, <code>vf_xbr.c</code> and <code>vf_epx.c</code>. On 32 test images: all byte-exact for hq2x/3x/4x (620 803 pixels), xBR 2x/3x/4x and Scale2x/3x/4x.</li>
+        <li><b>67 numerical checks</b>, also under AddressSanitizer and UBSan: sizes down to 1 x 1, no new colors from Scale2x/3x/4x, transparency, edges, threads, and rescale equal to scale.</li>
+        <li><b>In GIMP 3.2</b>, without a window: the plug-in and the filter against the command line, byte for byte, on layered, grayscale and XCF round-trip cases. And the real dialogs on a Broadway display, driven by headless Chrome; the screenshots on this page come from that test.</li>
+      </ul>
+
+      <h3>Speed</h3>
+      <p>A 1024 x 1024 sprite sheet, rendered whole into memory, best of three runs, in seconds. Ryzen 9 5900X (12 cores, 24 threads), GEGL 0.4.72 as GIMP 3.2.6 shipped it, GCC 15.2 at <code>-O2</code>.</p>
+      <div class="tablewrap">
+        <table class="speed">
+          <thead><tr><th></th><th>x2</th><th>x3</th><th>x4</th><th>x4, 1 thread</th></tr></thead>
+          <tbody>
+            <tr><td>hqx</td><td>0.015</td><td>0.021</td><td>0.042</td><td>0.26</td></tr>
+            <tr><td>xBR</td><td>0.009</td><td>0.017</td><td>0.023</td><td>0.12</td></tr>
+            <tr><td>Scale2x/3x/4x</td><td>0.004</td><td>0.014</td><td>0.024</td><td>0.14</td></tr>
+            <tr><td>nearest</td><td>0.004</td><td>0.013</td><td>0.021</td><td>0.11</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>At x4 the output is 16.8 megapixels.</p>
+    </section>
+
+    <section id="credits">
+      <h2>{{K:8}}<span>Credits and license</span></h2>
+      <p>This is new code for GIMP 3 by sandbranch. The algorithms and the work before it belong to these people:</p>
+      <ul class="credits">
+        <li><b>hqx</b>: Maxim Stepin, who published hq2x, hq3x and hq4x on <a href="https://web.archive.org/web/20130925011623/http://www.hiend3d.com/hq2x.html">hiend3d.com</a> (archived). The hqx rules here come from FFmpeg's <code>vf_hqx.c</code> by Cl&eacute;ment B&oelig;sch (ISC license, notice kept), and the YUV conversion follows Cameron Zemek's <a href="https://github.com/grom358/hqx">hqx library</a>.</li>
+        <li><b>xBR</b>: Hyllian, who explains it in his <a href="https://forums.libretro.com/t/xbr-algorithm-tutorial/123">xBR algorithm tutorial</a>. <code>operations/xbr.c</code> is a modified version of FFmpeg's <code>vf_xbr.c</code> (Hyllian, Arwa Arif) and stays under the LGPL-2.1-or-later.</li>
+        <li><b>Scale2x, Scale3x, Scale4x</b>: Andrea Mazzoleni, for <a href="http://www.advancemame.it/">AdvanceMAME</a> in 2001, at <a href="https://www.scale2x.it/">scale2x.it</a>; and EPX by Eric Johnston before it. Written here from the description of the algorithm at scale2x.it.</li>
+        <li><b>The GIMP 2 plug-in</b>: <a href="https://github.com/bbbbbr/gimp-plugin-pixel-art-scalers">bbbbbr/gimp-plugin-pixel-art-scalers</a>, which brought hqx, xBR and Scale2x/3x to GIMP 2. Its GIMP 3 port never landed, so this one was written for GIMP 3 and GEGL.</li>
+      </ul>
+      <p><b>License:</b> GPL-3.0-or-later (<a href="https://github.com/sandbranch/gimp-pixel-scale/blob/main/COPYING">COPYING</a>), except <code>operations/xbr.c</code> (LGPL-2.1-or-later) and the ISC notice in <code>operations/hqx.c</code>, as the <a href="https://github.com/sandbranch/gimp-pixel-scale#licenses">README</a> sets out.</p>
+    </section>
+
+  </main>
+</div>
+
+<footer class="foot">
+  <div class="foot-inner">
+    <span>gimp-pixel-scale</span>
+    <a href="https://github.com/sandbranch/gimp-pixel-scale">Source on GitHub</a>
+    <a href="https://github.com/sandbranch/gimp-pixel-scale/issues">Issues</a>
+    <a href="https://github.com/sandbranch/gimp-pixel-scale#readme">README</a>
+    <a href="https://github.com/sandbranch">More sandbranch plug-ins</a>
+  </div>
+</footer>
+
+</body>
+</html>
