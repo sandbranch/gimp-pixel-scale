@@ -163,6 +163,18 @@ under transparent pixels change nothing that shows.
 
 **Alpha straight** is the references' way, for exact compatibility.
 
+## Download
+
+[Release 0.1.0](https://github.com/sandbranch/gimp-pixel-scale/releases/tag/v0.1.0) has a build for Linux
+x86_64, [`gimp-pixel-scale-0.1.0-linux-x86_64.tar.gz`](https://github.com/sandbranch/gimp-pixel-scale/releases/download/v0.1.0/gimp-pixel-scale-0.1.0-linux-x86_64.tar.gz).
+Extract it into your home folder and restart GIMP:
+
+    tar -xzf gimp-pixel-scale-0.1.0-linux-x86_64.tar.gz -C ~
+
+It was built on Ubuntu 26.04.1 LTS (x86_64) against GIMP 3.2.8 and GEGL
+0.4.72, for the native GIMP (not the Flatpak or Snap), and checked only
+there. On other systems, or to build it yourself, build from source as below.
+
 ## Building and installing
 
 You need meson, ninja, a C compiler and the GEGL development files
