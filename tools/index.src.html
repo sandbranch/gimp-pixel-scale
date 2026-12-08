@@ -149,8 +149,12 @@
 
     <section id="get">
       <h2>{{K:6}}<span>Get it</span></h2>
+      <h3>Download</h3>
+      <p>Release 0.1.0: <a href="https://github.com/sandbranch/gimp-pixel-scale/releases/download/v0.1.0/gimp-pixel-scale-0.1.0-linux-x86_64.tar.gz"><code>gimp-pixel-scale-0.1.0-linux-x86_64.tar.gz</code></a> (<a href="https://github.com/sandbranch/gimp-pixel-scale/releases/download/v0.1.0/SHA256SUMS">SHA256SUMS</a>, <a href="https://github.com/sandbranch/gimp-pixel-scale/releases/tag/v0.1.0">release notes</a>). Extract it into your home folder and restart GIMP:</p>
+<pre>tar -xzf gimp-pixel-scale-0.1.0-linux-x86_64.tar.gz -C ~</pre>
+      <p>That puts the operations in <code>~/.local/share/gegl-0.4/plug-ins/gimp-pixel-scale/</code> and the plug-in in <code>~/.config/GIMP/3.2/plug-ins/pixel-art-scale/</code>; <code>INSTALL.txt</code> in each says how to uninstall.</p>
       <div class="status">
-        <p><b>Release status:</b> a first release, 0.1.0, is on its way but not published yet. Until it is, build from source as below.</p>
+        <p>Built on Ubuntu 26.04.1 LTS (x86_64) against GIMP 3.2.8 and GEGL 0.4.72, for the native GIMP (not the Flatpak or Snap), and checked only there. On other systems, build from source as below.</p>
       </div>
 
       <h3>You need</h3>
@@ -161,7 +165,7 @@
         <li>RGB or grayscale images (convert indexed images to RGB first)</li>
       </ul>
 
-      <h3>Build and install</h3>
+      <h3>Build from source</h3>
       <p>On Debian and Ubuntu, in a clone of the <a href="https://github.com/sandbranch/gimp-pixel-scale">repository</a>:</p>
 <pre>sudo apt install gimp libgimp-3.0-dev meson ninja-build
 meson setup build -Dmoduledir=$HOME/.local/share/gegl-0.4/plug-ins \
